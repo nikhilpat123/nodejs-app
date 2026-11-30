@@ -1,0 +1,44 @@
+
+name: Deploy to Minikube using GitHub Actions
+
+on:
+  push:
+
+jobs:
+  job1:
+    runs-on: ubuntu-latest
+    name: Build Node.js Docker Image and Deploy to Minikube
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Start Minikube
+        uses: medyagh/setup-minikube@master
+
+      - name: Check Kubernetes cluster
+        run: kubectl get pods -A
+
+      - name: Build Docker image
+        run: |
+          export SHELL=/bin/bash
+          eval $(minikube -p minikube docker-env)
+          docker build -t nodejs-app:1.0 .
+          echo "Verifying Docker image:"
+          docker images
+
+      - name: Deploy to Minikube
+        run: |
+          kubectl apply -f k8s-node-app.yaml
+          kubectl rollout status deployment/nodejs-app --timeout=120s
+
+      - name: Verify deployment
+        run: |
+          kubectl get deployments
+          kubectl get pods -o wide
+          kubectl get services
+
+      - name: Test service URL
+        run: |
+          minikube service list
+          minikube service nodejs-app --url
